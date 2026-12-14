@@ -1,8 +1,10 @@
-function exportPayroll(rows){
+function exportPayroll(rows,token,period){
+ const raw=CacheService.getScriptCache().get('PAYROLL_EXPORT_'+String(token||''));const ctx=raw?JSON.parse(raw):null;
+ if(!ctx||!ctx.allowed||ctx.period!==period)throw new Error('Export tidak diizinkan; muat ulang periode atau buat snapshot.');
  if(!Array.isArray(rows)||!rows.length)throw new Error('Tidak ada data untuk diekspor.');
  const cols=payrollColumns_(), seen=new Set();
  rows=rows.map(r=>{if(!PAYROLL.categories.includes(r.category))throw new Error('Kategori tidak valid: '+r.id);if(!r.id||seen.has(r.id))throw new Error('ID kosong/duplikat: '+r.id);seen.add(r.id);r.pph=0;return payrollCalculate_(r);});
- const name='Rincian_Gaji_'+Utilities.formatDate(new Date(),PAYROLL.tz,'yyyyMMdd_HHmmss');
+ const name='Rincian_Gaji_'+ctx.period+'_'+Utilities.formatDate(new Date(),PAYROLL.tz,'yyyyMMdd_HHmmss');
  const ss=SpreadsheetApp.create(name);const id=ss.getId();
  try{
   PAYROLL.categories.forEach((cat,i)=>{
