@@ -1,12 +1,21 @@
+<style>
+#attTable tr.att-valid>td,#attTable tr.att-prorata>td{background:#e5f4e9!important;color:#234d32}
+#attTable tr.att-review>td{background:#fff0cd!important;color:#704600}
+#attTable tr.att-excluded>td{background:#f0f2f4!important;color:#59636d}
+.att-row-legend{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;font-size:12px}
+.att-row-legend span{padding:6px 10px;border-radius:5px;border:1px solid #dce1e7;font-weight:600}
+.att-legend-valid{background:#e5f4e9;color:#234d32}.att-legend-review{background:#fff0cd;color:#704600}.att-legend-excluded{background:#f0f2f4;color:#59636d}
+</style>
 <main id="attendanceView" hidden>
   <div class="notice"><strong>Validasi Kehadiran</strong> · Target berdasarkan periode 21–20. Sesi Sabtu/Minggu dihitung. Security tidak ikut pengurangan gaji. Pengaturan dan keputusan HR disimpan di PAYROLL DATABASE.</div>
   <section class="panel att-panel">
     <div class="att-title"><div><h2>Pengaturan hari kerja</h2><p id="attRange">Pilih periode terlebih dahulu.</p></div><div class="actions"><button id="attSettingsLoad">Muat Kalender / Setting</button><button id="attSettingsSave" class="primary" disabled>Simpan Pengaturan</button></div></div>
+    <div id="attSettingsStatus" role="status" aria-live="polite" class="att-status"></div>
     <div id="attCalendarWarning" class="att-warning" hidden></div>
     <div id="attSettingsBody" hidden>
       <div class="att-settingbar"><label>Target hari kerja <input id="attTarget" type="number" min="1" max="31" step="1" readonly> hari</label><span>Centang tanggal kerja atau hapus centang untuk menyesuaikan libur kantor. Target berubah otomatis; tanggal dibutuhkan untuk prorata.</span></div>
+      <label class="att-note-label">Alasan / konfirmasi pengaturan (opsional) <input id="attSettingReason" maxlength="1000" placeholder="Opsional — boleh dikosongkan"></label>
       <div id="attCalendarDays" class="att-calendar"></div>
-      <label class="att-note-label">Alasan / konfirmasi pengaturan <input id="attSettingReason" maxlength="1000" placeholder="Contoh: Kalender diperiksa, libur tambahan perusahaan ..."></label>
     </div>
   </section>
   <section class="panel att-panel">
@@ -14,6 +23,7 @@
     <div id="attStatus" role="status" class="att-status">Belum memuat data.</div>
     <div class="att-summary"><span id="attCount">0 karyawan</span><span id="attReview">0 perlu review</span><span id="attMaster"></span></div>
     <div class="toolbar"><input id="attSearch" placeholder="Cari Employee ID atau nama"><label><input id="attOnlyReview" type="checkbox"> Hanya perlu review</label></div>
+    <div class="att-row-legend"><span class="att-legend-valid">Balance / valid</span><span class="att-legend-review">Perlu review / kurang hadir</span><span class="att-legend-excluded">Security (pengecualian)</span></div>
     <div class="att-tablewrap"><table id="attTable"><thead><tr><th>ID</th><th>Nama / Jabatan</th><th>Target</th><th>Target aktif</th><th>Hadir (sesi)</th><th>Cuti/Izin</th><th>Selisih</th><th>Koreksi hadir</th><th>Dispensasi</th><th>Hari potong</th><th>Belum review</th><th>Status</th></tr></thead><tbody></tbody></table></div>
   </section>
 </main>
