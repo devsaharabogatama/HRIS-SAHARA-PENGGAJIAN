@@ -1,0 +1,19 @@
+<main id="attendanceView" hidden>
+  <div class="notice"><strong>Validasi Kehadiran</strong> · Target berdasarkan periode 21–20. Sesi Sabtu/Minggu dihitung. Security tidak ikut pengurangan gaji. Pengaturan dan keputusan HR disimpan di PAYROLL DATABASE.</div>
+  <section class="panel att-panel">
+    <div class="att-title"><div><h2>Pengaturan hari kerja</h2><p id="attRange">Pilih periode terlebih dahulu.</p></div><div class="actions"><button id="attSettingsLoad">Muat Kalender / Setting</button><button id="attSettingsSave" class="primary" disabled>Simpan Pengaturan</button></div></div>
+    <div id="attCalendarWarning" class="att-warning" hidden></div>
+    <div id="attSettingsBody" hidden>
+      <div class="att-settingbar"><label>Target hari kerja <input id="attTarget" type="number" min="1" max="31" step="1" readonly> hari</label><span>Centang tanggal kerja atau hapus centang untuk menyesuaikan libur kantor. Target berubah otomatis; tanggal dibutuhkan untuk prorata.</span></div>
+      <div id="attCalendarDays" class="att-calendar"></div>
+      <label class="att-note-label">Alasan / konfirmasi pengaturan <input id="attSettingReason" maxlength="1000" placeholder="Contoh: Kalender diperiksa, libur tambahan perusahaan ..."></label>
+    </div>
+  </section>
+  <section class="panel att-panel">
+    <div class="att-title"><div><h2>Rekonsiliasi kehadiran</h2><p>Expand nama karyawan untuk melihat sesi absensi dan cuti. Selesaikan selisih dengan jumlah koreksi hadir, dispensasi, atau potong.</p></div><div class="actions"><button id="attLoad" disabled>Load Kehadiran</button><button id="attSave" class="primary" disabled>Simpan Validasi</button></div></div>
+    <div id="attStatus" role="status" class="att-status">Belum memuat data.</div>
+    <div class="att-summary"><span id="attCount">0 karyawan</span><span id="attReview">0 perlu review</span><span id="attMaster"></span></div>
+    <div class="toolbar"><input id="attSearch" placeholder="Cari Employee ID atau nama"><label><input id="attOnlyReview" type="checkbox"> Hanya perlu review</label></div>
+    <div class="att-tablewrap"><table id="attTable"><thead><tr><th>ID</th><th>Nama / Jabatan</th><th>Target</th><th>Target aktif</th><th>Hadir (sesi)</th><th>Cuti/Izin</th><th>Selisih</th><th>Koreksi hadir</th><th>Dispensasi</th><th>Hari potong</th><th>Belum review</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>

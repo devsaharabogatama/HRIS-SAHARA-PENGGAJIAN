@@ -15,7 +15,7 @@ function payrollRecapKind_(row,spec){
  }
  return id?'detail':'empty';
 }
-function loadPayrollData_(m,a,o,b,inc){
+function loadPayrollData_(m,a,o,b,inc,attendanceCtx){
  if(!m.v.length||!m.d.some(r=>payrollKey_(r[0])))throw new Error('Data wajib kosong: BRUTO ALLOWANCE');
  if(!b.v.length||!b.d.some(r=>payrollKey_(r[0])))throw new Error('Data wajib kosong: LOG SIMULASI');
  if(!a.v.length)throw new Error('Data wajib kosong: REKAP ABSEN');
@@ -44,6 +44,7 @@ function loadPayrollData_(m,a,o,b,inc){
   const br=bp.get(id)||[];if(br.length>1)throw new Error('LOG SIMULASI ID duplikat: '+id);if(!br.length)warn('LOG SIMULASI tidak ditemukan; potongan BPJS 0.');const bv=br.length?br[0].v:[];
   const num=(x)=>payrollNumber_(x);
   const row={id,name,job,category,basic:num(v[7]),tenure:num(v[9]),position:num(v[8]),transport:Math.abs(num(v[13]))*days,meal:Math.abs(num(v[14]))*days,otMeal:(ot.get(id)||[]).reduce((s,x)=>s+num(x.v[6]),0),incentive:(incentives.get(id)||[]).reduce((s,x)=>s+num(x.v[5]),0),communication:num(v[15]),security:sec,rapel:0,service:num(v[16]),overtime:security?0:(ot.get(id)||[]).reduce((s,x)=>s+num(x.v[5]),0),adjustment:0,taxAllowance:0,other:0,bpjsTk:num(bv[15]),loan:0,pension:0,bpjsK:num(bv[19]),family:Math.abs(num(bv[20]))+Math.abs(num(bv[21])),jht:num(bv[16]),pph:0,pphPayment:0};
+  attApplyPayroll_(row,v,attendanceCtx);
   return payrollCalculate_(row);
  });
  return {columns:payrollColumns_(),rows,warnings,categories:PAYROLL.categories};

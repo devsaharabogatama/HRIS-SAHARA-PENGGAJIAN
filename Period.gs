@@ -13,6 +13,7 @@ function periodError_(x) {
   return /^#(REF!|N\/A|VALUE!|ERROR!|DIV\/0!|NAME\?|NUM!|NULL!|SPILL!|CALC!)/i.test(String(x)) || /^Loading/i.test(String(x));
 }
 function synchronizePeriod_(period) {
+  period=validatePeriod_(period);
   const ss=SpreadsheetApp.openById(PAYROLL.attendance.id);
   const cells=PERIOD_CELLS.map(([s,c])=>ss.getSheetByName(s).getRange(c));
   const changes=payrollProfile_('cek kontrol',()=>cells.filter(c=>c.getDisplayValue()!==period));
@@ -135,8 +136,17 @@ function loadPayroll(period){return payrollProfile_('total backend',()=>withPayr
  const [a,o,inc]=synchronizePeriod_(period);
  const m=snap?snap.m:payrollProfile_('baca master live',()=>payrollRead_(PAYROLL.master));
  const b=snap?snap.b:payrollProfile_('baca BPJS live',()=>payrollRead_(PAYROLL.bpjs));
- const res=payrollProfile_('kalkulasi payroll',()=>loadPayrollData_(m,a,o,b,inc));
+ const attendanceCtx=payrollProfile_('baca hasil validasi kehadiran',()=>attPayrollContext_(period,snap,m));
+ const res=payrollProfile_('kalkulasi payroll',()=>loadPayrollData_(m,a,o,b,inc,attendanceCtx));
+ if(attendanceCtx.warning)res.warnings.unshift(attendanceCtx.warning);
+ if(attendanceCtx.historicalUnverified)res.warnings.unshift('Snapshot kepegawaian belum tersedia; tanggal join/resign LIVE, hasil prorata provisional.');
+ const review=res.rows.filter(r=>r.attendanceStatus==='REVIEW').length;if(review)res.warnings.unshift(review+' karyawan belum selesai validasi kehadiran. Export tetap diizinkan jika master eligible.');
+ res.warnings.unshift('Hasil validasi tersimpan; refresh halaman Validasi Kehadiran setelah koreksi sumber ABSEN/CUTI.');
  const allowed=!!snap||period===live;const token=Utilities.getUuid();CacheService.getScriptCache().put('PAYROLL_EXPORT_'+token,JSON.stringify({period,allowed}),3600);
  if(!snap)res.warnings.unshift('LIVE MASTER: tidak ada snapshot '+period+(allowed?' (periode live ditetapkan Admin).':'; preview saja, export diblokir.'));
  return Object.assign(res,{period,masterSource:snap?'SNAPSHOT':'LIVE MASTER',updated:snap?snap.updated:'',exportAllowed:allowed,exportToken:token});
  }));}
+
+// Run these from the Apps Script editor; never run loadPayroll without a period argument.
+function TEST_loadPayroll(){const p=PropertiesService.getScriptProperties().getProperty('SNAPSHOT_PERIOD')||'11-2026',t=Date.now(),r=loadPayroll(p);console.log(JSON.stringify({period:r.period,masterSource:r.masterSource,updated:r.updated,count:r.rows.length,review:r.rows.filter(x=>x.attendanceStatus==='REVIEW').length,warnings:r.warnings.length,exportAllowed:r.exportAllowed,durationMs:Date.now()-t}));}
+function TEST_synchronizePeriod(){return withPayrollLock_(()=>{const p=validatePeriod_(PropertiesService.getScriptProperties().getProperty('SNAPSHOT_PERIOD')||'11-2026'),t=Date.now(),[a,o,i]=synchronizePeriod_(p);console.log(JSON.stringify({period:p,absen:a.v.length,lembur:o.v.length,insentif:i.v.length,durationMs:Date.now()-t}));});}
