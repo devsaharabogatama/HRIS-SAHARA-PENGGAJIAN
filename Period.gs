@@ -21,9 +21,9 @@ function synchronizePeriod_(period) {
   });
   const tz=ss.getSpreadsheetTimeZone();
   const specs=[
-    {cfg:PAYROLL.attendance,raw:'ABSEN',rawWidth:10,rawPeriod:9,critical:[0,1,4,5,6],required:[0,1]},
-    {cfg:PAYROLL.overtime,raw:'LEMBUR',rawWidth:11,rawPeriod:10,critical:[0,2,5,6],required:[0,2]},
-    {cfg:PAYROLL.incentive,raw:'INSENTIF',rawWidth:1,rawPeriod:null,critical:[0,1,5],required:[0,1]}
+    {cfg:PAYROLL.attendance,raw:'ABSEN',rawWidth:10,rawPeriod:9,identity:1,probeWidth:2,optional:false,critical:[0,1,4,5,6],required:[0,1]},
+    {cfg:PAYROLL.overtime,raw:'LEMBUR',rawWidth:11,rawPeriod:10,identity:2,probeWidth:4,optional:true,amounts:[5,6],critical:[0,2,5,6],required:[0,2]},
+    {cfg:PAYROLL.incentive,raw:'INSENTIF',rawWidth:1,rawPeriod:null,identity:1,probeWidth:3,optional:true,amounts:[5],critical:[0,1,5],required:[0,1]}
   ];
   specs.forEach((x,i)=>{
     x.sh=ss.getSheetByName(x.cfg.sheet);x.source=ss.getSheetByName(x.raw);
@@ -38,21 +38,51 @@ function synchronizePeriod_(period) {
     }else{x.header=x.sh.getRange(1,1,1,x.width).getDisplayValues()[0];}
   });
   const checkControls=()=>{if(cells.some(c=>c.getDisplayValue()!==period))throw new Error('Cell kontrol berubah.');};
-  // Poll ringan: anchor impor dan satu kolom periode rekap, bukan seluruh dataset.
-  // CUTI tidak dipakai dalam nominal payroll; hanya kontrolnya disinkronkan.
+  // FILTER pada LEMBUR tidak dibungkus IFNA. #N/A hanya boleh dianggap
+  // kosong jika log asli mengonfirmasi tidak ada baris periode tersebut.
+  // Baca hanya kolom periode, satu kali per proses load pada kasus ini.
+  let overtimeEmptyVerified=false;
+  function verifyEmptyOvertime(x){
+    if(overtimeEmptyVerified)return;
+    const formula=x.source.getRange('A2').getFormula().replace(/\s+/g,'');
+    const expected='=LET(data,IMPORTRANGE("1gvR5c9QXH3OzDG6zNDYPt_v-5GssVEDhRLjo_CPhFSo","LEMBUR!A2:K"),FILTER(data,INDEX(data,0,11)=$O$1))';
+    if(formula!==expected)throw new Error('LEMBUR!A2 #N/A; formula berbeda dari mapping. Periksa log sumber.');
+    payrollProfile_('verifikasi LEMBUR kosong dari log asli',()=>{
+      const log=SpreadsheetApp.openById('1gvR5c9QXH3OzDG6zNDYPt_v-5GssVEDhRLjo_CPhFSo').getSheetByName('LEMBUR');
+      if(!log)throw new Error('Log asli LEMBUR tidak ditemukan.');
+      const n=Math.max(0,log.getLastRow()-1);
+      const periods=n?log.getRange(2,11,n,1).getDisplayValues().map(r=>r[0]):[];
+      if(periods.some(periodError_))throw new Error('Kolom periode log asli LEMBUR mengandung error.');
+      if(periods.some(v=>String(v).trim()===period))throw new Error('LEMBUR!A2 #N/A tetapi log asli masih memiliki transaksi periode '+period);
+      overtimeEmptyVerified=true;
+    });
+  }
+  // Probe membaca identitas dan periode saja; subtotal tidak dihitung sebagai transaksi.
+  // CUTI hanya kontrol, karena belum digunakan pada perhitungan nominal.
   function probe(){
     checkControls();
     return specs.map(x=>{
       const raw=x.source.getRange(2,1,1,x.rawWidth).getDisplayValues()[0];
-      if(periodError_(raw[0]))throw new Error('Data impor belum siap: '+x.raw+' A2 ('+raw[0]+')');
-      if(raw[0]&&x.rawPeriod!==null&&raw[x.rawPeriod]!==period)throw new Error('Periode impor belum sesuai: '+x.raw);
+      let anchor=String(raw[0]||'').trim();
+      if(periodError_(anchor)){
+        if(x.raw==='LEMBUR'&&anchor==='#N/A'){verifyEmptyOvertime(x);anchor='';}
+        else throw new Error('Data impor belum siap: '+x.raw+' A2 ('+anchor+')');
+      }
+      if(!anchor&&!x.source.getRange('A2').getFormula())throw new Error('Formula impor hilang: '+x.raw+'!A2');
+      if(anchor&&x.rawPeriod!==null&&raw[x.rawPeriod]!==period)throw new Error('Periode impor belum sesuai: '+x.raw);
       const n=Math.max(0,x.sh.getLastRow()-1);
-      const periods=n?x.sh.getRange(2,1,n,1).getDisplayValues().map(r=>r[0]):[];
-      if(periods.some(v=>v!==''&&v!==period))throw new Error('Periode rekap belum sesuai: '+x.cfg.sheet);
-      const count=periods.filter(v=>v===period).length;
-      if(raw[0]&&!count)throw new Error('Rekap kosong sementara data mentah ada: '+x.cfg.sheet);
-      if(!raw[0]&&count)throw new Error('Impor kosong sementara rekap masih berisi: '+x.cfg.sheet);
-      return {n,count,anchor:raw[0]};
+      const keys=n?x.sh.getRange(2,1,n,x.probeWidth).getDisplayValues():[];
+      let count=0;
+      keys.forEach((row,j)=>{
+        if(payrollRecapKind_(row,x)!=='detail')return;
+        if(periodError_(row[0])||periodError_(row[x.identity]))throw new Error('Error periode/identitas '+x.cfg.sheet+' row '+(j+2));
+        if(row[0]!==period)throw new Error('Periode rekap belum sesuai: '+x.cfg.sheet+' row '+(j+2));
+        count++;
+      });
+      if(anchor&&!count)throw new Error('Rekap kosong sementara data mentah ada: '+x.cfg.sheet);
+      if(!anchor&&count)throw new Error('Impor kosong sementara rekap masih berisi: '+x.cfg.sheet);
+      if(!count&&!x.optional)throw new Error('Data wajib kosong: '+x.cfg.sheet);
+      return {n,count,anchor};
     });
   }
   const deadline=Date.now()+60000;let previous='',lastError='',attempt=0;
@@ -72,14 +102,25 @@ function synchronizePeriod_(period) {
         const n=state[i].n,r=n?x.sh.getRange(2,1,n,x.width):null;
         const v=r?r.getValues():[],d=r?r.getDisplayValues():[],keep=[];
         d.forEach((row,j)=>{
-          if(!x.critical.some(k=>row[k]!==''&&row[k]!=null))return;
-          for(const k of x.critical){if(periodError_(row[k]))throw new Error('Error formula '+x.cfg.sheet+' row '+(j+2)+' kolom '+(k+1)+': '+row[k]);}
-          if(row[0]!==period)throw new Error('Periode berubah saat baca: '+x.cfg.sheet);
-          if(x.required.some(k=>!String(row[k]||'').trim()))throw new Error('Identitas/periode kosong: '+x.cfg.sheet+' row '+(j+2));
+          const kind=payrollRecapKind_(row,x);
+          const fail=(msg)=>{throw new Error(x.cfg.sheet+' row '+(j+2)+': '+msg);};
+          // Error nominal pada subtotal saat ada transaksi tidak dipakai dalam hitungan.
+          // Saat sumber kosong, subtotal wajib kosong/nol agar rekap lama tidak lolos.
+          if(kind==='total'&&state[i].count>0)return;
+          if(kind!=='detail'){
+            for(const k of x.critical){if(periodError_(row[k]))fail('Error formula kolom '+(k+1)+': '+row[k]);}
+            const amounts=x.amounts||[6];
+            if(amounts.some(k=>v[j][k]!==''&&v[j][k]!=null&&v[j][k]!==0))fail('Nominal tanpa identitas / subtotal belum bersih');
+            if(kind==='empty'&&x.critical.some(k=>k!==0&&row[k]!==''&&row[k]!=null&&!amounts.includes(k)))fail('Identitas transaksi kosong');
+            return;
+          }
+          for(const k of x.critical){if(periodError_(row[k]))fail('Error formula kolom '+(k+1)+': '+row[k]);}
+          if(row[0]!==period)fail('Periode berubah saat baca');
+          if(x.required.some(k=>!String(row[k]||'').trim()))fail('Identitas/periode kosong');
           keep.push(j);
         });
         if(keep.length!==state[i].count)throw new Error('Jumlah baris berubah saat baca: '+x.cfg.sheet);
-        console.log('[PAYROLL PERF] '+x.cfg.sheet+' rows='+keep.length+' width='+x.width);
+        console.log('[PAYROLL PERF] '+x.cfg.sheet+' rows='+keep.length+' width='+x.width+(x.optional&&!keep.length?' (opsional kosong; nominal 0)':''));
         return {v:keep.map(j=>v[j]),d:keep.map(j=>d[j]),header:x.header,tz};
       }));
       // Verifikasi ringan lagi untuk mendeteksi perubahan selama pembacaan final.

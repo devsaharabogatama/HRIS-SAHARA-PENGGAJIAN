@@ -1,7 +1,24 @@
 function payrollRead_(cfg){const ss=SpreadsheetApp.openById(cfg.id), sh=ss.getSheetByName(cfg.sheet);if(!sh)throw new Error('Sheet tidak ditemukan: '+cfg.sheet);const width=cfg.width, count=Math.max(0,sh.getLastRow()-cfg.start+1);const range=count?sh.getRange(cfg.start,1,count,width):null;return {v:range?range.getValues():[],d:range?range.getDisplayValues():[],header:sh.getRange(1,1,1,width).getDisplayValues()[0],tz:ss.getSpreadsheetTimeZone()};}
 function payrollIndex_(arr,key){const map=new Map();arr.forEach(r=>{const k=key(r);if(!k)return;if(!map.has(k))map.set(k,[]);map.get(k).push(r);});return map;}
 function payrollAttendanceId_(header){const cfg=PAYROLL.attendance.idColumn;if(cfg){let n=0;for(const c of String(cfg).toUpperCase()){if(c<'A'||c>'Z')throw new Error('idColumn tidak valid');n=n*26+c.charCodeAt(0)-64;}return n-1;}const hits=header.map((h,i)=>/^(employee id|nik|nik internal|nik karyawan|id karyawan)$/i.test(String(h).trim())?i:-1).filter(i=>i>=0);if(hits.length>1)throw new Error('Lebih dari satu kolom ID absensi; isi idColumn di Config.gs.');return hits.length?hits[0]:-1;}
+// Klasifikasi baris pivot. ID/nama transaksi wajib ada; subtotal tidak dijumlahkan.
+function payrollRecapKind_(row,spec){
+ const t=v=>String(v==null?'':v).trim();
+ const total=v=>/^(?:grand\s+total|subtotal|total)$/i.test(t(v))||/\s+(?:total|subtotal)$/i.test(t(v));
+ const id=t(row[spec.identity]),p=t(row[0]);
+ // Jangan anggap error periode atau identitas sebagai subtotal yang sah.
+ if(periodError_(p)||periodError_(id))return 'detail';
+ if(total(p)||total(id))return 'total';
+ if(spec.optional&&(!id||!p)){
+   const groups=spec.raw==='LEMBUR'?[1,3]:[2];
+   if(groups.some(k=>total(row[k])))return 'total';
+ }
+ return id?'detail':'empty';
+}
 function loadPayrollData_(m,a,o,b,inc){
+ if(!m.v.length||!m.d.some(r=>payrollKey_(r[0])))throw new Error('Data wajib kosong: BRUTO ALLOWANCE');
+ if(!b.v.length||!b.d.some(r=>payrollKey_(r[0])))throw new Error('Data wajib kosong: LOG SIMULASI');
+ if(!a.v.length)throw new Error('Data wajib kosong: REKAP ABSEN');
  const warnings=[], masters=m.v.map((v,i)=>({v,d:m.d[i],line:i+2})).filter(r=>r.d.some(x=>String(x).trim()!==''));
  const ids=payrollIndex_(masters,r=>payrollKey_(r.d[0])), names=payrollIndex_(masters,r=>payrollName_(r.d[1]));
  for(const [id,rs] of ids)if(rs.length>1)throw new Error('Employee ID duplikat pada master: '+id);
