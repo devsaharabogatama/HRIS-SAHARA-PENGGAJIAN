@@ -15,9 +15,9 @@ function exportPayroll(rows,token,period){
    if(sh.getMaxRows()<group.length+2)sh.insertRowsAfter(sh.getMaxRows(),group.length+2-sh.getMaxRows());
    sh.getRange(1,1,1,n).setValues([cols.map(c=>c.label)]).setFontWeight('bold').setWrap(true);
    const safeText=v=>{const s=String(v==null?'':v);return /^[=+\-@]/.test(s)?"'"+s:s;};
-   if(group.length){sh.getRange(2,1,group.length,4).setNumberFormat('@');sh.getRange(2,1,group.length,n).setValues(group.map(r=>cols.map(c=>c.type==='text'?safeText(r[c.key]):r[c.key])));}
+   if(group.length){sh.getRange(2,1,group.length,4).setNumberFormat('@');sh.getRange(2,1,group.length,n).setValues(group.map(r=>cols.map(c=>c.blank?'':c.type==='text'?safeText(r[c.key]):r[c.key])));}
    if(group.length){const colors=group.map(r=>Array(n).fill(r.attendanceStatus==='REVIEW'?'#fff5d9':'#ffffff'));sh.getRange(2,1,group.length,n).setBackgrounds(colors);sh.getRange(2,2,group.length,1).setNotes(group.map(r=>[r.attendanceStatus==='REVIEW'?'Validasi kehadiran belum selesai / provisional':r.prorated?'Gaji pokok prorata':'']));}
-   const totals=cols.map((c,j)=>j===0?'TOTAL':c.type==='text'?'':group.reduce((s,r)=>s+r[c.key],0));
+   const totals=cols.map((c,j)=>j===0?'TOTAL':c.type==='text'||c.blank?'':group.reduce((s,r)=>s+r[c.key],0));
    sh.getRange(group.length+2,1,1,n).setValues([totals]).setFontWeight('bold').setBorder(true,null,null,null,null,null);
    sh.getRange(2,5,group.length+1,n-4).setNumberFormat('#,##0.########');sh.getRange(2,n,group.length+1,1).setNumberFormat('#,##0');
    sh.setFrozenRows(1);sh.setFrozenColumns(2);sh.setColumnWidths(1,n,145);sh.setColumnWidth(2,220);sh.setColumnWidth(3,180);sh.setRowHeight(1,48);

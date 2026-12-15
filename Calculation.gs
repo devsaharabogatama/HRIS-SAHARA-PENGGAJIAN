@@ -12,4 +12,4 @@ function payrollTime_(v,display,tz){
 }
 function payrollDuration_(a,b){if(a===null&&b===null)return 0;if(a===null||b===null)return 480;return b<a?b+1440-a:b-a;}
 function payrollSecurity_(minutes,hourRate,minuteRate){const excess=Math.max(0,minutes-PAYROLL.securityMinutes);const hours=Math.floor(excess/60);return hours*hourRate+(excess-hours*60)*minuteRate;}
-function payrollCalculate_(row){let gross=0,deduction=0;payrollColumns_().forEach(c=>{if(c.type==='income'||c.type==='deduction'){const n=Math.abs(payrollNumber_(row[c.key]));row[c.key]=c.type==='deduction'?-n:n;if(c.type==='income')gross+=n;else deduction-=n;}});row.gross=gross;row.deduction=deduction;row.pphPayment=0;row.thp=Math.round(gross+deduction);return row;}
+function payrollCalculate_(row){let gross=0,deduction=0;payrollColumns_().forEach(c=>{if(c.blank){row[c.key]=0;return;}if(c.type==='income'||c.type==='deduction'){const n=Math.abs(payrollNumber_(row[c.key]));row[c.key]=c.type==='deduction'?-n:n;if(c.type==='income')gross+=n;else deduction-=n;}});row.gross=gross;row.deduction=deduction;row.pphPayment=0;row.thp=Math.round(gross+deduction);return row;}
