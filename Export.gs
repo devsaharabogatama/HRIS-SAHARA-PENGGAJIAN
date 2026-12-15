@@ -1,6 +1,7 @@
 function exportPayroll(rows,token,period){
  const raw=CacheService.getScriptCache().get('PAYROLL_EXPORT_'+String(token||''));const ctx=raw?JSON.parse(raw):null;
  if(!ctx||!ctx.allowed||ctx.period!==period)throw new Error('Export tidak diizinkan; muat ulang periode atau buat snapshot.');
+ sharedPayrollAssert_(ctx.revision);
  if(!Array.isArray(rows)||!rows.length)throw new Error('Tidak ada data untuk diekspor.');
  const cols=payrollColumns_(), seen=new Set();
  rows=rows.map(r=>{if(!PAYROLL.categories.includes(r.category))throw new Error('Kategori tidak valid: '+r.id);if(!r.id||seen.has(r.id))throw new Error('ID kosong/duplikat: '+r.id);seen.add(r.id);r.pph=0;return payrollCalculate_(r);});
@@ -25,6 +26,6 @@ function exportPayroll(rows,token,period){
   const url='https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'/export?mimeType='+encodeURIComponent('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   const res=UrlFetchApp.fetch(url,{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
   if(res.getResponseCode()!==200)throw new Error('Export gagal HTTP '+res.getResponseCode()+': '+res.getContentText().slice(0,300));
-  return {name:name+'.xlsx',base64:Utilities.base64Encode(res.getContent())};
+  sharedPayrollAssert_(ctx.revision);return {name:name+'.xlsx',base64:Utilities.base64Encode(res.getContent())};
  }finally{try{DriveApp.getFileById(id).setTrashed(true);}catch(e){console.error('File sementara gagal dibuang: '+id+' '+e.message);}}
 }

@@ -132,7 +132,7 @@ function synchronizePeriod_(period) {
   }finally{console.log('[PAYROLL PERF] kesiapan + baca rekap = '+(Date.now()-readinessStart)+' ms; probe='+attempt);}
 }
 function loadPayroll(period){return payrollProfile_('total backend',()=>withPayrollLock_(()=>{
- period=payrollProfile_('validasi periode',()=>validatePeriod_(period));const snap=payrollProfile_('baca snapshot',()=>snapshotRead_(period)),live=PropertiesService.getScriptProperties().getProperty('PAYROLL_LIVE_PERIOD');
+ period=payrollProfile_('validasi periode',()=>validatePeriod_(period));const shared=sharedPayrollConfig_(),snap=payrollProfile_('baca snapshot',()=>snapshotRead_(period)),live=shared.live;
  const [a,o,inc]=synchronizePeriod_(period);
  const m=snap?snap.m:payrollProfile_('baca master live',()=>payrollRead_(PAYROLL.master));
  const b=snap?snap.b:payrollProfile_('baca BPJS live',()=>payrollRead_(PAYROLL.bpjs));
@@ -142,7 +142,7 @@ function loadPayroll(period){return payrollProfile_('total backend',()=>withPayr
  if(attendanceCtx.historicalUnverified)res.warnings.unshift('Snapshot kepegawaian belum tersedia; tanggal join/resign LIVE, hasil prorata provisional.');
  const review=res.rows.filter(r=>r.attendanceStatus==='REVIEW').length;if(review)res.warnings.unshift(review+' karyawan belum selesai validasi kehadiran. Export tetap diizinkan jika master eligible.');
  res.warnings.unshift('Hasil validasi tersimpan; refresh halaman Validasi Kehadiran setelah koreksi sumber ABSEN/CUTI.');
- const allowed=!!snap||period===live;const token=Utilities.getUuid();CacheService.getScriptCache().put('PAYROLL_EXPORT_'+token,JSON.stringify({period,allowed}),3600);
+ sharedPayrollAssert_(shared.revision);const allowed=!!snap||period===live;const token=Utilities.getUuid();CacheService.getScriptCache().put('PAYROLL_EXPORT_'+token,JSON.stringify({period,allowed,revision:shared.revision}),3600);
  if(!snap)res.warnings.unshift('LIVE MASTER: tidak ada snapshot '+period+(allowed?' (periode live ditetapkan Admin).':'; preview saja, export diblokir.'));
  return Object.assign(res,{period,masterSource:snap?'SNAPSHOT':'LIVE MASTER',updated:snap?snap.updated:'',exportAllowed:allowed,exportToken:token});
  }));}
